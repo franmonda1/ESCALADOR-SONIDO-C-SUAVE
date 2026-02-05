@@ -104,7 +104,7 @@
             transform: translateX(-50%);
             font-size: 5rem;
             transition: all 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
-            z-index: 100; /* Siempre por encima de todo */
+            z-index: 300; /* Prioridad máxima para saltos de victoria */
         }
 
         @keyframes jump-win {
@@ -142,16 +142,16 @@
             box-shadow: 0 6px 0 #1e8449;
         }
 
-        /* Final de juego */
+        /* Capas de fin de juego */
         .overlay {
             position: absolute;
             top:0; left:0; right:0; bottom:0;
-            background: rgba(0, 0, 0, 0.3); /* Fondo mucho más suave */
+            background: rgba(0, 0, 0, 0.3);
             display: none;
             flex-direction: column;
             justify-content: center;
             align-items: center;
-            z-index: 200; /* Encima de la zona de juego pero debajo del escalador en victoria */
+            z-index: 200; /* Debajo del escalador para que se le vea saltar */
         }
 
         .win-card {
@@ -189,7 +189,7 @@
     <div id="ui-top">
         <div class="stat">Puntos: <span id="score">0</span></div>
         <div class="lives" id="lives-display">❤️❤️❤️❤️❤️</div>
-        <div class="stat"><span id="progress">0</span>/43</div>
+        <div class="stat"><span id="progress">0</span>/47</div>
     </div>
 
     <div class="side-controls">
@@ -220,6 +220,7 @@
 </div>
 
 <script>
+    // LISTA DE PALABRAS ACTUALIZADA (47 palabras)
     const wordsData = [
         {w: "zapatos", i: "👟👟"}, {w: "zorro", i: "🦊"}, {w: "zumo", i: "🍹"}, {w: "pez", i: "🐟"},
         {w: "manzana", i: "🍎"}, {w: "arroz", i: "🍚"}, {w: "lapiz", i: "✏️"}, {w: "balanza", i: "⚖️"},
@@ -231,7 +232,8 @@
         {w: "ciempies", i: "🐛"}, {w: "ciego", i: "👨‍🦯"}, {w: "azucar", i: "🧂"}, {w: "edificio", i: "🏢"},
         {w: "cine", i: "🎬"}, {w: "zoo", i: "🦁🐘🦒"}, {w: "rinoceronte", i: "🦏"}, {w: "cisne", i: "🦢"},
         {w: "puzle", i: "🧩"}, {w: "buzon", i: "📮"}, {w: "ceras", i: "🖍️🖍️🖍️"}, {w: "murcielago", i: "🦇"},
-        {w: "ciudad", i: "🏙️"}, {w: "piscina", i: "🏊‍♂️"}, {w: "cinco", i: "5️⃣"}
+        {w: "ciudad", i: "🏙️"}, {w: "piscina", i: "🏊‍♂️"}, {w: "cinco", i: "5️⃣"},
+        {w: "zombi", i: "🧟"}, {w: "azul", i: "🔵"}, {w: "diez", i: "1️⃣0️⃣"}, {w: "feliz", i: "😊"}
     ];
 
     let currentIdx = 0, lives = 5, score = 0, streak = 0;
@@ -257,7 +259,6 @@
             c.style.left = Math.random() * 100 + 'vw';
             c.style.backgroundColor = `hsl(${Math.random()*360}, 100%, 50%)`;
             c.style.animationDuration = (Math.random() * 3 + 2) + 's';
-            c.style.borderRadius = i % 2 === 0 ? '50%' : '0px';
             document.body.appendChild(c);
             setTimeout(() => c.remove(), 5000);
         }
@@ -308,23 +309,19 @@
     function endGame(win) {
         const screen = document.getElementById('end-screen');
         if (win) {
-            // Posicionar al escalador justo en la punta
             climberEl.style.bottom = '88%';
-            climberEl.style.zIndex = "300"; // Asegurar que salta sobre la tarjeta
             setTimeout(() => {
                 climberEl.style.animation = 'jump-win 0.5s infinite';
                 createConfetti();
-                // Sonido de victoria
                 playNote(523, 'sine', 0.3, 0.1); 
                 setTimeout(() => playNote(659, 'sine', 0.3, 0.1), 150);
                 setTimeout(() => playNote(783, 'sine', 0.5, 0.1), 300);
             }, 500);
-
             document.getElementById('end-title').textContent = "¡CIMA ALCANZADA! 🏁";
-            document.getElementById('end-msg').textContent = `¡Felicidades! Has completado todas las palabras con éxito.`;
+            document.getElementById('end-msg').textContent = `¡Felicidades! Has completado las 47 palabras correctamente.`;
         } else {
             document.getElementById('end-title').textContent = "¡OH NO! 🤕";
-            document.getElementById('end-msg').textContent = `Te has quedado sin energía. Has logrado ${currentIdx} palabras.`;
+            document.getElementById('end-msg').textContent = `Te has quedado sin vidas. Has conseguido ${currentIdx} palabras.`;
         }
         screen.style.display = 'flex';
     }
