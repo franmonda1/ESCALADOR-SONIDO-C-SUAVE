@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Escalada Ortográfica: C y Z</title>
+    <style>
+        @font-face {
+            font-family: 'Escolar_N';
+            src: url('Escolar_N.TTF') format('truetype');
+            font-weight: normal;
+            font-style: normal;
+        }
+
+        :root {
+            --primary: #27ae60;
+            --danger: #c0392b;
+            --sky: #87CEEB;
+            --mountain: #7f8c8d;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Escolar_N', 'Arial Rounded MT Bold', sans-serif;
+            background-color: var(--sky);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 900px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            background: linear-gradient(to bottom, #6dd5fa 0%, #ffffff 100%);
+        }
+
+        /* UI Superior */
+        #ui-top {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.95);
+            z-index: 10;
+            border-bottom: 3px solid var(--primary);
+        }
+
+        .stat { font-size: 1.5rem; font-weight: bold; color: #2c3e50; }
+        .lives { color: var(--danger); font-size: 2rem; }
+
+        .side-controls {
+            position: absolute;
+            top: 90px;
+            right: 15px;
+            z-index: 20;
+        }
+
+        .side-btn {
+            width: 50px; height: 50px;
+            border-radius: 10px; border: 2px solid #3498db;
+            background: white; font-size: 1.5rem; cursor: pointer;
+        }
+
+        /* Montaña */
+        #mountain-area {
+            position: relative;
+            flex-grow: 1;
+            overflow: hidden;
+        }
+
+        #mountain-visual {
+            position: absolute;
+            bottom: -80px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0; height: 0;
+            border-left: 450px solid transparent;
+            border-right: 450px solid transparent;
+            border-bottom: 800px solid var(--mountain);
+        }
+        
+        #mountain-visual::after {
+            content: '';
+            position: absolute;
+            top: 800px; left: -450px;
+            width: 0; height: 0;
+            border-left: 100px solid transparent;
+            border-right: 100px solid transparent;
+            border-top: 150px solid white;
+            transform: translate(350px, -950px);
+        }
+
+        #climber {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 5rem;
+            transition: all 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+            z-index: 100; /* Siempre por encima de todo */
+        }
+
+        @keyframes jump-win {
+            0%, 100% { transform: translateX(-50%) translateY(0); }
+            50% { transform: translateX(-50%) translateY(-60px); }
+        }
+
+        /* Zona de Juego */
+        #play-zone {
+            background: #fcfcfc;
+            padding: 20px 20px 40px 20px;
+            border-radius: 40px 40px 0 0;
+            text-align: center;
+            box-shadow: 0 -8px 30px rgba(0,0,0,0.15);
+            z-index: 50;
+        }
+
+        #word-image { font-size: 7rem; min-height: 140px; margin-bottom: 10px; display: flex; justify-content: center; align-items: center;}
+        #word-slots { font-size: 3rem; letter-spacing: 12px; margin-bottom: 25px; font-family: monospace; font-weight: bold; }
+
+        .input-group { display: flex; flex-direction: column; align-items: center; gap: 15px; }
+
+        #input-word {
+            font-size: 2rem; padding: 15px;
+            width: 85%; max-width: 400px;
+            border: 4px solid var(--primary); border-radius: 15px;
+            text-align: center; font-family: inherit;
+        }
+
+        #check-btn {
+            background-color: var(--primary); color: white;
+            border: none; padding: 20px 60px;
+            font-size: 1.8rem; border-radius: 15px;
+            cursor: pointer; font-family: inherit;
+            box-shadow: 0 6px 0 #1e8449;
+        }
+
+        /* Final de juego */
+        .overlay {
+            position: absolute;
+            top:0; left:0; right:0; bottom:0;
+            background: rgba(0, 0, 0, 0.3); /* Fondo mucho más suave */
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 200; /* Encima de la zona de juego pero debajo del escalador en victoria */
+        }
+
+        .win-card {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            border: 5px solid var(--primary);
+            text-align: center;
+            box-shadow: 0 10px 50px rgba(0,0,0,0.5);
+            max-width: 80%;
+        }
+
+        .confetti {
+            position: absolute;
+            width: 12px; height: 12px;
+            z-index: 150;
+            top: -20px;
+            animation: fall linear forwards;
+        }
+
+        @keyframes fall {
+            to { transform: translateY(105vh) rotate(720deg); }
+        }
+
+        .shake { animation: shake 0.6s both; }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-51%, 0, 0); }
+            40%, 60% { transform: translate3d(-54%, 0, 0); }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="ui-top">
+        <div class="stat">Puntos: <span id="score">0</span></div>
+        <div class="lives" id="lives-display">❤️❤️❤️❤️❤️</div>
+        <div class="stat"><span id="progress">0</span>/43</div>
+    </div>
+
+    <div class="side-controls">
+        <button class="side-btn" onclick="toggleFullScreen()">⛶</button>
+    </div>
+
+    <div id="mountain-area">
+        <div id="mountain-visual"></div>
+        <div id="climber">🧗‍♂️</div>
+    </div>
+
+    <div id="play-zone">
+        <div id="word-image"></div>
+        <div id="word-slots"></div>
+        <div class="input-group">
+            <input type="text" id="input-word" autocomplete="off" placeholder="Escribe..." spellcheck="false">
+            <button id="check-btn" onclick="validateAttempt()">COMPROBAR ✅</button>
+        </div>
+    </div>
+
+    <div class="overlay" id="end-screen">
+        <div class="win-card">
+            <h1 id="end-title" style="margin:0; color: #2c3e50;"></h1>
+            <p id="end-msg" style="font-size: 1.4rem; color: #555;"></p>
+            <button onclick="location.reload()" style="padding: 15px 30px; font-size: 1.2rem; cursor:pointer; background: var(--primary); color:white; border:none; border-radius:10px; font-family: inherit;">Jugar de nuevo</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const wordsData = [
+        {w: "zapatos", i: "👟👟"}, {w: "zorro", i: "🦊"}, {w: "zumo", i: "🍹"}, {w: "pez", i: "🐟"},
+        {w: "manzana", i: "🍎"}, {w: "arroz", i: "🍚"}, {w: "lapiz", i: "✏️"}, {w: "balanza", i: "⚖️"},
+        {w: "mazo", i: "🔨"}, {w: "zanahoria", i: "🥕"}, {w: "taza", i: "☕"}, {w: "lazo", i: "🎀"},
+        {w: "calabaza", i: "🎃"}, {w: "albornoz", i: "👘"}, {w: "peces", i: "🐠🐟🐡"}, {w: "cerdo", i: "🐷"},
+        {w: "cocinero", i: "👨‍🍳"}, {w: "policia", i: "👮"}, {w: "pincel", i: "🖌️"}, {w: "cesta", i: "🧺"},
+        {w: "cereales", i: "🥣"}, {w: "maceta", i: "🪴"}, {w: "calcetines", i: "🧦🧦"}, {w: "lince", i: "🐆"},
+        {w: "cerezas", i: "🍒🍒"}, {w: "circo", i: "🎪"}, {w: "cincuenta", i: "5️⃣0️⃣"}, {w: "aceitunas", i: "🫒🫒🫒"},
+        {w: "ciempies", i: "🐛"}, {w: "ciego", i: "👨‍🦯"}, {w: "azucar", i: "🧂"}, {w: "edificio", i: "🏢"},
+        {w: "cine", i: "🎬"}, {w: "zoo", i: "🦁🐘🦒"}, {w: "rinoceronte", i: "🦏"}, {w: "cisne", i: "🦢"},
+        {w: "puzle", i: "🧩"}, {w: "buzon", i: "📮"}, {w: "ceras", i: "🖍️🖍️🖍️"}, {w: "murcielago", i: "🦇"},
+        {w: "ciudad", i: "🏙️"}, {w: "piscina", i: "🏊‍♂️"}, {w: "cinco", i: "5️⃣"}
+    ];
+
+    let currentIdx = 0, lives = 5, score = 0, streak = 0;
+    let words = [...wordsData].sort(() => Math.random() - 0.5);
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    function playNote(freq, type, dur, vol) {
+        if(audioCtx.state === 'suspended') audioCtx.resume();
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = type; o.frequency.value = freq;
+        g.gain.setValueAtTime(vol, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + dur);
+    }
+
+    function createConfetti() {
+        for(let i=0; i<100; i++) {
+            const c = document.createElement('div');
+            c.className = 'confetti';
+            c.style.left = Math.random() * 100 + 'vw';
+            c.style.backgroundColor = `hsl(${Math.random()*360}, 100%, 50%)`;
+            c.style.animationDuration = (Math.random() * 3 + 2) + 's';
+            c.style.borderRadius = i % 2 === 0 ? '50%' : '0px';
+            document.body.appendChild(c);
+            setTimeout(() => c.remove(), 5000);
+        }
+    }
+
+    const inputEl = document.getElementById('input-word');
+    const climberEl = document.getElementById('climber');
+
+    function updateGame() {
+        const cw = words[currentIdx];
+        document.getElementById('word-image').textContent = cw.i;
+        document.getElementById('word-slots').textContent = cw.w.split('').map(() => '_').join(' ');
+        inputEl.value = ''; inputEl.focus();
+        
+        const prog = currentIdx / words.length;
+        climberEl.style.bottom = (18 + (prog * 72)) + '%';
+        
+        document.getElementById('progress').textContent = currentIdx;
+        document.getElementById('score').textContent = score;
+        document.getElementById('lives-display').textContent = '❤️'.repeat(lives) + '🖤'.repeat(5-lives);
+    }
+
+    function validateAttempt() {
+        const user = inputEl.value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+        const correct = words[currentIdx].w.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+        if (user === "") return;
+
+        if (user === correct) {
+            playNote(800, 'sine', 0.2, 0.1);
+            score += 10; streak++;
+            if (streak % 5 === 0 && lives < 5) lives++;
+            currentIdx++;
+            if (currentIdx >= words.length) endGame(true);
+            else updateGame();
+        } else {
+            playNote(150, 'sawtooth', 0.4, 0.2);
+            lives--; streak = 0;
+            climberEl.classList.add('shake');
+            setTimeout(() => climberEl.classList.remove('shake'), 600);
+            if (lives <= 0) endGame(false);
+            else updateGame();
+        }
+    }
+
+    inputEl.addEventListener('keyup', (e) => { if (e.key === 'Enter') validateAttempt(); });
+
+    function endGame(win) {
+        const screen = document.getElementById('end-screen');
+        if (win) {
+            // Posicionar al escalador justo en la punta
+            climberEl.style.bottom = '88%';
+            climberEl.style.zIndex = "300"; // Asegurar que salta sobre la tarjeta
+            setTimeout(() => {
+                climberEl.style.animation = 'jump-win 0.5s infinite';
+                createConfetti();
+                // Sonido de victoria
+                playNote(523, 'sine', 0.3, 0.1); 
+                setTimeout(() => playNote(659, 'sine', 0.3, 0.1), 150);
+                setTimeout(() => playNote(783, 'sine', 0.5, 0.1), 300);
+            }, 500);
+
+            document.getElementById('end-title').textContent = "¡CIMA ALCANZADA! 🏁";
+            document.getElementById('end-msg').textContent = `¡Felicidades! Has completado todas las palabras con éxito.`;
+        } else {
+            document.getElementById('end-title').textContent = "¡OH NO! 🤕";
+            document.getElementById('end-msg').textContent = `Te has quedado sin energía. Has logrado ${currentIdx} palabras.`;
+        }
+        screen.style.display = 'flex';
+    }
+
+    function toggleFullScreen() {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+        else document.exitFullscreen();
+    }
+
+    updateGame();
+</script>
+</body>
+</html>
